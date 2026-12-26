@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Neuraxial timing on blood thinners</title>
+<meta name="claude:search" content="A bedside calculator for anaesthetists: enter antithrombotic drugs, last dose times and creatinine clearance to see when a spinal, epidural or catheter removal meets ASRA 5th edition and ESAIC/ESRA 2022 intervals, and when the drug can restart. Burgundy and white, with a timeline, a full drug table and linked references.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#170b0f);--ink:light-dark(#22090f,#f8e9ec);--mute:light-dark(#6b4a52,#c9a6ae);--rule:light-dark(#e3cfd4,#4a2831);--soft:light-dark(#fbf0f2,#25131a);--lead:light-dark(#6d1228,#4a0c1b);--link:light-dark(#8c1734,#ff9db1);--ok:#0b6b57;--wait:#8f4a00;--no:#b3122e;--field:light-dark(#fff,#1d0e13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Arial,sans-serif;line-height:1.08;margin:0}h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px}
+p{margin:0;max-width:70ch}a{color:var(--link)}
+.band{padding:clamp(26px,4vw,52px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+.lead{background:var(--lead);color:#fff}.soft{background:var(--soft)}
+input,select,button{font:inherit;font-size:16px;min-height:44px;width:100%;border:1px solid var(--mute);border-radius:4px;background:var(--field);color:var(--ink);padding:8px 10px}
+button{width:auto;font-weight:600;cursor:pointer;padding:8px 16px}
+:focus-visible{outline:3px solid #ff8aa3;outline-offset:2px}
+label{display:block;font-size:14px;font-weight:600}label>input,label>select{margin-top:4px;font-weight:400}
+.ck{display:flex;gap:10px;align-items:center;font-weight:500;font-size:15px;min-height:44px}.ck input{width:22px;min-height:22px;height:22px;margin:0;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{display:grid;gap:10px;margin-bottom:24px}.top p{color:#ffdce3}
+.tool{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px}
+.panel{background:var(--bg);color:var(--ink);border-radius:6px;padding:20px;display:grid;gap:16px;align-content:start}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.drug{border-top:1px solid var(--rule);padding-top:14px;display:grid;gap:10px}
+.dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+#verdict{border-radius:6px;color:#fff;padding:24px;display:grid;gap:14px;align-content:start}
+#verdict.ok{background:var(--ok)}#verdict.wait{background:var(--wait)}#verdict.no{background:var(--no)}#verdict.idle{background:#54404a}
+#verdict h2{font-size:clamp(30px,4vw,44px)}#verdict ul{margin:0;padding-left:20px;display:grid;gap:8px}
+#verdict .big{font:700 24px/1.2 "Barlow Semi Condensed",Arial}#verdict button{background:#fff;color:#22090f;border:0}
+.eg{font-size:14px;color:var(--mute)}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;color:var(--link)}
+@media(max-width:860px){.tool{grid-template-columns:minmax(0,1fr)}}@media(max-width:480px){.two{grid-template-columns:minmax(0,1fr)}.panel{padding:16px}}
+</style>
+<header class="band lead"><div class="in">
+<div class="top"><h1>When is a spinal or epidural safe on blood thinners?</h1>
+<p>Checks each drug against ASRA Pain Medicine 5th edition (2025) and ESAIC/ESRA (2022). For anaesthesia clinicians; it supports your judgement and does not replace it.</p></div>
+<div class="tool">
+<section class="panel" aria-label="Patient and drugs">
+<div class="two">
+<label>Procedure<select id="proc"><option value="place">Spinal, epidural or catheter placement</option><option value="rm">Epidural catheter removal</option></select></label>
+<label>Planned date and time<input type="datetime-local" id="plan"></label>
+<label>Creatinine clearance (mL/min)<input type="number" id="crcl" min="1" max="250" step="1" inputmode="decimal"></label>
+<label>Judge against<select id="guide"><option value="both">Both, stricter one wins</option><option value="a">ASRA 5th edition only</option><option value="e">ESAIC/ESRA 2022 only</option></select></label>
+</div>
+<details><summary>Work out creatinine clearance</summary>
+<div class="two"><label>Age (years)<input type="number" id="age" min="18" max="110"></label><label>Weight (kg)<input type="number" id="wt" min="25" max="300"></label>
+<label>Serum creatinine<input type="number" id="scr" step="0.01" min="0.1"></label><label>Unit<select id="unit"><option value="1">mg/dL</option><option value="88.4">µmol/L</option></select></label>
+<label>Sex<select id="sex"><option value="1">Male</option><option value="0.85">Female</option></select></label></div>
+<p id="cgout" class="eg" style="margin:10px 0" aria-live="polite">Cockcroft-Gault, adults with stable renal function.</p><button id="cguse" type="button">Use this value</button></details>
+<div id="drugs"></div>
+<div class="btns"><button id="add" type="button">Add another drug</button><button id="clear" type="button">Clear for a new patient</button></div>
+<p class="eg" id="eg">Showing a made-up example. Clear it before use. Nothing you type is saved or sent.</p>
+</section>
+<section id="verdict" class="idle" aria-live="polite"></section>
+</div></div></header>
+
+<style>
+.row{display:grid;gap:8px;padding:20px 0;border-top:1px solid var(--rule)}
+.g{display:grid;grid-template-columns:100px minmax(0,1fr) 190px;gap:12px;align-items:center;font-size:15px}
+.trk{height:26px;background:var(--rule);position:relative;border-radius:3px}
+.trk i{position:absolute;left:0;top:0;bottom:0;background:var(--no);border-radius:3px 0 0 3px}.trk b{position:absolute;top:0;bottom:0;background:#d98324}
+.trk u{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--ink)}
+.row ul{margin:4px 0 0;padding-left:20px;font-size:15px;color:var(--mute);max-width:85ch}
+.key{font-size:14px;color:var(--mute);margin:8px 0 16px}
+@media(max-width:640px){.g{grid-template-columns:90px minmax(0,1fr)}.g .trk{grid-column:1/-1;grid-row:2}}
+</style>
+<section class="band"><div class="in"><h2>Time since the last dose, drug by drug</h2>
+<p class="key">Red runs until the shortest accepted wait. Orange is the rest of a published range, such as 5 to 7 days. The upright line is your planned time.</p><div id="lines"></div></div></section>
+
+<style>.rs{display:grid;gap:0}.rs>div{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(2,minmax(0,1fr));gap:16px;border-top:1px solid var(--rule);padding:16px 0}.rs strong{display:block;font-size:18px}.rs small{font-size:14px;color:var(--mute)}
+@media(max-width:640px){.rs>div{grid-template-columns:minmax(0,1fr);gap:8px}}</style>
+<section class="band soft"><div class="in" style="display:grid;gap:18px"><h2>When the next dose can be given</h2>
+<div class="two" style="max-width:640px"><label>Clock starts from<select id="ev"><option value="n">Needle or catheter placement</option><option value="r">Catheter removal</option></select></label>
+<label>Date and time of that event<input type="datetime-local" id="evt"></label></div>
+<div class="rs" id="rs"></div>
+<p>These are the earliest neuraxial times. Surgical haemostasis can push them later. After a bloody or traumatic tap, ASRA advises holding LMWH for 24 hours (4th edition wording) and ESAIC/ESRA advises an individual, team-based delay.</p></div></section>
+
+<style>table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:start;border-bottom:2px solid var(--ink);padding:8px}td{border-bottom:1px solid var(--rule);padding:10px 8px;vertical-align:top}td:first-child{font-weight:600}
+@media(max-width:700px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{border:0;padding:3px 0}.stack td:not(:first-child)::before{content:attr(data-l) ": ";font-weight:600}}</style>
+<section class="band"><div class="in" style="display:grid;gap:16px"><h2>Every interval at a glance</h2>
+<label style="max-width:360px">Find a drug<input id="find" type="search" placeholder="e.g. enoxaparin"></label>
+<table class="stack"><thead><tr><th>Drug and dose</th><th>ASRA: last dose to block</th><th>ESAIC/ESRA: last dose to block</th><th>ASRA: next dose</th><th>ESAIC/ESRA: next dose</th></tr></thead><tbody id="tb"></tbody></table>
+<p class="eg">† Carried from the ASRA 4th edition (2018) or a summary of it, because the 5th edition wording could not be confirmed. Check the full text before relying on it. “Not stated” means no interval was found in the material checked, not that none is needed.</p></div></section>
+
+<style>.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,56px)}.cols ul{padding-left:20px;margin:10px 0 0;display:grid;gap:8px}@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+ol{padding-left:22px;margin:0;display:grid;gap:12px;max-width:90ch}</style>
+<section class="band lead" style="--link:#ffc2ce"><div class="in cols">
+<div><h2>After the block, watch for haematoma</h2><ul>
+<li>Red flags: new or persisting motor block, sensory loss, back pain, bladder or bowel dysfunction.</li>
+<li>Stop the epidural infusion, get urgent MRI and call spinal surgery at the same time.</li>
+<li>Decompress early: ESAIC/ESRA says within 6 hours. Older ASRA outcome data favour under 8 hours from onset.</li>
+<li>Check neurology regularly for at least 24 hours after the block or catheter removal, longer in high-risk patients (ESAIC/ESRA).</li></ul></div>
+<div><h2>What time alone cannot clear</h2><ul>
+<li>Thrombocytopenia, liver disease, inherited bleeding disorders, sepsis with coagulopathy.</li>
+<li>Two or more antithrombotics. Use the longest interval; the risk is still higher than with one drug.</li>
+<li>Drug accumulation: acute kidney injury, very old age, low weight, interacting drugs.</li>
+<li>The thrombotic cost of stopping, such as a recent stent, recent clot or mechanical valve. Agree the plan with cardiology or haematology.</li>
+<li>Deep plexus and deep peripheral blocks follow the same intervals. Superficial compressible blocks do not need them (ESAIC/ESRA).</li></ul></div></div></section>
+
+<section class="band"><div class="in" style="display:grid;gap:18px"><h2>References</h2><ol>
+<li>Kopp SL, Vandermeulen E, McBane RD, Perlas A, Leffert L, Horlocker T. Regional anesthesia in the patient receiving antithrombotic or thrombolytic therapy: ASRA Pain Medicine Evidence-Based Guidelines (fifth edition). Reg Anesth Pain Med 2026;51(11):1233–1261 (online January 2025). <a href="https://doi.org/10.1136/rapm-2024-105766">doi:10.1136/rapm-2024-105766</a></li>
+<li>Kietaibl S, Ferrandis R, Godier A, et al. Regional anaesthesia in patients on antithrombotic drugs: Joint ESAIC/ESRA guidelines. Eur J Anaesthesiol 2022;39(2):100–132. <a href="https://doi.org/10.1097/EJA.0000000000001600">doi:10.1097/EJA.0000000000001600</a></li>
+<li>Horlocker TT, Vandermeulen E, Kopp SL, et al. ASRA Evidence-Based Guidelines (fourth edition). Reg Anesth Pain Med 2018;43(3):263–309. Source of items marked †. <a href="https://doi.org/10.1097/AAP.0000000000000763">doi:10.1097/AAP.0000000000000763</a></li>
+<li>Guideline Central. ASRA 5th edition, summary of recommendations. <a href="https://www.guidelinecentral.com/guideline/4293939/">guidelinecentral.com</a></li>
+<li>ASRA Pain Medicine. Anticoagulation problem-based learning discussion, September 2025. Source for DOAC dose classes and residual levels. <a href="https://asra.com/news-publications/asra-updates/blog-landing/legacy-b-blog-posts/2025/09/01/asra-pain-medicine-anticoagulation-pbld---regional-anesthesia-and-pain-procedures-in-anticoagulated-patients">asra.com</a></li>
+<li>ESRA. Regional anesthesia in patients with antithrombotic drugs, summary chart. <a href="https://esraeurope.org/wp-content/uploads/2024/10/1-43500-RA-Regional-Anesthesia-in-Patients-with-Antithrombotic-Drugs.pdf">esraeurope.org</a></li>
+<li>NYSORA. Regional anesthesia in anticoagulated patients. Summary of the older ASRA values marked †. <a href="https://nysora.com/regional-anesthesia/topics/sub-specialties/regional-anesthesia-in-anticoagulated-patients/">nysora.com</a></li></ol>
+<h3>How the numbers were checked</h3>
+<p>ESAIC/ESRA values come from the guideline PDF and its ESRA chart. The ASRA 5th edition full text was not accessible, so its values come from published summaries of the recommendations (references 4 and 5 and teaching material citing them). Have a colleague compare the table with the full text before local adoption.</p>
+<p>The evidence is weak: ESAIC/ESRA graded all of its evidence C, and ASRA’s direct oral anticoagulant advice is grade IIC. Checked 26 December 2026.</p></div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i),H=36e5,D=24;
+// each guideline entry: f(crcl) -> {lo,hi,need,stop,txt}; null = not stated. rs: next dose {n,r,load,txt}
+const w=(lo,hi,need,o)=>({lo,hi:hi||lo,need,...o});
+const LV='DOAC level under 30 ng/mL or anti-Xa 0.1 IU/mL or less',COAG='Normal coagulation (aPTT, anti-Xa or ACT)',INR='INR back to normal';
+const lowR={n:6,r:6},hiR={n:24,r:24};
+const DR=[
+{g:'Direct oral anticoagulants',id:'apiH',n:'Apixaban, high dose',d:'5 mg twice daily or more, or 2.5 mg twice daily when reduced for AF, age, weight or kidneys',doac:1,ren:1,a:()=>w(72),e:c=>c<30?w(72,72,LV):w(72),ar:hiR,er:hiR,t:['Sooner than 72 h only with '+LV+'.']},
+{id:'apiL',n:'Apixaban, low dose',d:'2.5 mg twice daily for VTE prevention, normal kidneys',doac:1,ren:1,a:()=>w(36),e:()=>w(36),ar:lowR,er:lowR,t:['If 2.5 mg was chosen because of age, weight or renal function, use the high-dose entry.']},
+{id:'rivH',n:'Rivaroxaban, high dose',d:'15 to 20 mg daily, or 15 mg twice daily',doac:1,ren:1,a:()=>w(72),e:c=>c<30?w(72,72,LV):w(72),ar:hiR,er:hiR,t:['Sooner than 72 h only with '+LV+'.']},
+{id:'rivL',n:'Rivaroxaban, low dose',d:'10 mg daily, or 2.5 mg twice daily',doac:1,ren:1,a:c=>w(c<30?30:24),e:c=>w(c<30?30:24),ar:lowR,er:lowR,t:['2.5 mg twice daily is usually given with aspirin: add aspirin as a second drug.']},
+{id:'edoH',n:'Edoxaban, high dose',d:'60 mg daily, or 30 mg when reduced',doac:1,ren:1,a:()=>w(72),e:c=>c<30?w(72,72,LV):w(72),ar:hiR,er:hiR,t:['Sooner than 72 h only with '+LV+'.']},
+{id:'edoL',n:'Edoxaban, low dose',d:'VTE prevention dosing',doac:1,ren:1,a:()=>null,e:c=>w(c<30?30:24),ar:null,er:lowR,t:['ASRA gives no low-dose edoxaban pathway. A 30 mg dose reduced for kidneys or weight counts as high dose.']},
+{id:'dabH',n:'Dabigatran, high dose',d:'110 to 150 mg twice daily',doac:1,ren:1,a:c=>c<30?{stop:'ASRA advises against a neuraxial block when CrCl is below 30'}:w(c<50?120:72),e:c=>c<50?w(72,72,'Dabigatran level under 30 ng/mL or normal thrombin time'):w(72),ar:hiR,er:hiR,t:['Idarucizumab reverses dabigatran; ESAIC/ESRA allows a block once reversal is confirmed.']},
+{id:'dabL',n:'Dabigatran, low dose',d:'150 to 220 mg once daily for VTE prevention',doac:1,ren:1,a:c=>c<30?{stop:'ASRA advises against a neuraxial block when CrCl is below 30'}:w(48),e:()=>w(48),ar:lowR,er:lowR,t:[]},
+{g:'Heparins and fondaparinux',id:'lmL',n:'LMWH, low dose',d:'Enoxaparin 40 mg daily or 30 mg twice daily',ren:1,a:()=>w(12),e:c=>w(c<30?24:12),ar:{n:12,r:4},er:{txt:'Per VTE prevention guidance'},t:['ASRA: consider an anti-Xa level if kidneys are poor.','Catheter in place: once-daily dosing is acceptable; remove 12 h after a dose. With twice-daily dosing, remove the catheter before the first dose.','After removal, both rules apply: 12 h from placement and 4 h from removal.','ESAIC/ESRA counts more than 50 IU/kg/day as high dose, so 30 mg twice daily (60 mg/day) may be high dose there.']},
+{id:'lmH',n:'LMWH, high dose',d:'Enoxaparin 1 mg/kg twice daily or 1.5 mg/kg daily',ren:1,a:()=>w(24),e:c=>c<30?w(48,48,'Anti-Xa 0.1 IU/mL or less'):w(24,24,'Anti-Xa 0.1 IU/mL or less'),ar:{n:24,r:4,old:1,txt:'48 to 72 h from placement after high-bleeding-risk surgery'},er:{n:24,r:24,ap:1,txt:'Per treatment-dose guidance, only after catheter withdrawal'},t:['Remove any catheter before the first treatment dose.','ASRA: consider an anti-Xa level, especially in older patients or renal impairment.']},
+{id:'ufL',n:'Heparin SC, low dose',d:'5,000 units two or three times daily',a:()=>w(4,6),e:()=>w(4),ar:{n:0,r:0},er:{txt:'Per VTE prevention guidance'},t:['ASRA accepts 4 to 6 h or a normal coagulation test.','On heparin more than 4 days: check platelets for heparin-induced thrombocytopenia.']},
+{id:'ufM',n:'Heparin SC, higher dose',d:'7,500 to 10,000 units twice daily, up to 20,000 a day',a:()=>w(12,12,COAG),e:()=>w(12,12,COAG),ar:null,er:{txt:'Per treatment-dose guidance'},t:['ESAIC/ESRA counts more than 200 IU/kg/day SC as high dose; that rule is applied here.']},
+{id:'ufH',n:'Heparin SC, high dose',d:'Over 10,000 units a dose or 20,000 a day',a:()=>w(24,24,COAG),e:()=>w(12,12,COAG),ar:null,er:{txt:'Per treatment-dose guidance'},t:[]},
+{id:'ufI',n:'Heparin IV infusion',d:'Enter the time the infusion stopped',a:()=>w(4,6,COAG),e:()=>w(6,6,COAG),ar:{n:1,r:1},er:{txt:'Per treatment-dose guidance'},t:['On heparin more than 4 days: check platelets.']},
+{id:'fonL',n:'Fondaparinux 2.5 mg',d:'Once daily prevention dose',ren:1,a:()=>({stop:'ASRA gives no safe interval',old:1}),e:c=>w(c<50?72:36),ar:{n:6,r:6,old:1},er:{txt:'Per VTE prevention guidance'},t:['ASRA (4th edition) limits blocks to trial conditions: one needle pass, atraumatic, no catheter.']},
+{id:'fonH',n:'Fondaparinux, treatment dose',d:'5 to 10 mg daily',a:()=>({stop:'ASRA gives no safe interval',old:1}),e:()=>({stop:'ESAIC/ESRA advises against it. If unavoidable: about 4 days and a normal calibrated anti-Xa'}),ar:{n:6,r:6,old:1},er:{txt:'Per treatment-dose guidance'},t:[]},
+{g:'Vitamin K antagonists',id:'war',n:'Warfarin',d:'Any dose',a:(c,rm)=>rm?w(0,0,'INR below 1.5'):w(120,120,INR),e:()=>w(120,120,INR),ar:null,er:{txt:'After catheter withdrawal, per treatment guidance'},t:['ASRA: keep checking neurology after catheter removal until the INR is in the expected safe range.']},
+{id:'ace',n:'Acenocoumarol',d:'Any dose',a:()=>null,e:()=>w(72,72,INR),ar:null,er:{txt:'After catheter withdrawal, per treatment guidance'},t:[]},
+{id:'phe',n:'Phenprocoumon',d:'Any dose',a:()=>null,e:()=>w(168,168,INR),ar:null,er:{txt:'After catheter withdrawal, per treatment guidance'},t:[]},
+{g:'Antiplatelet drugs',id:'asp',n:'Aspirin, low dose',d:'Up to 200 mg daily',a:()=>w(0),e:()=>w(0),ar:{n:0,r:0},er:{n:0,r:0},t:['Alone, it does not delay a block. With another antithrombotic, bleeding risk rises.']},
+{id:'aspH',n:'Aspirin, high dose',d:'Over 200 mg daily',a:()=>w(0),e:()=>w(72,168,'Normal platelet count; function test optional'),ar:{n:0,r:0},er:{n:6,r:6},t:[]},
+{id:'nsa',n:'NSAID',d:'Ibuprofen, diclofenac and others',a:()=>w(0),e:()=>w(0,0,null,{txt:'No interval alone; avoid with other antithrombotics'}),ar:{n:0,r:0},er:{txt:'Avoid with other antithrombotics'},t:[]},
+{id:'clo',ap:1,n:'Clopidogrel',d:'75 mg daily',a:(c,rm)=>rm?null:w(120,168),e:()=>w(120,168),ar:{n:0,r:0,load:6},er:{n:0,r:0,load:48},t:['Do not stop after a recent stent without cardiology agreement.']},
+{id:'pra',ap:1,n:'Prasugrel',d:'5 to 10 mg daily',a:(c,rm)=>rm?null:w(168,240),e:()=>w(168),ar:{n:0,r:0,load:6},er:{n:24,r:24},t:['Do not leave an epidural catheter in while the drug is given.']},
+{id:'tic',ap:1,n:'Ticagrelor',d:'60 to 90 mg twice daily',a:(c,rm)=>rm?null:w(120),e:()=>w(120),ar:{n:0,r:0,load:6},er:{n:24,r:24},t:['Do not leave an epidural catheter in while the drug is given.']},
+{id:'can',ap:1,n:'Cangrelor',d:'Enter the time the infusion stopped',a:(c,rm)=>rm?null:w(3,3,null,{old:1}),e:()=>w(3),ar:{n:8,r:8},er:null,t:[]},
+{id:'tir',ap:1,n:'Tirofiban or eptifibatide',d:'Enter the time the infusion stopped',a:(c,rm)=>rm?null:w(4,8,'Normal platelet function'),e:()=>w(8,8,'Normal platelet function',{txt:'8 h for tirofiban; eptifibatide by 4 to 5 half-lives'}),ar:null,er:null,t:['ASRA’s 4 to 8 h is the time for platelet function to recover, not a cleared interval.']},
+{id:'abc',ap:1,n:'Abciximab',d:'Enter the time the infusion stopped',a:(c,rm)=>rm?null:w(24,48,'Normal platelet function'),e:()=>null,ar:null,er:null,t:['ASRA’s 24 to 48 h is the time for platelet function to recover, not a cleared interval.']},
+{id:'cil',ap:1,n:'Cilostazol',d:'50 to 100 mg twice daily',a:(c,rm)=>rm?null:w(48,48,null,{old:1}),e:()=>null,ar:{n:6,r:6,old:1},er:null,t:[]},
+{id:'dip',ap:1,n:'Dipyridamole, extended release',d:'200 mg twice daily',a:(c,rm)=>rm?null:w(24,24,null,{old:1}),e:()=>null,ar:{n:6,r:6,old:1},er:null,t:[]},
+{g:'Other injectable drugs',id:'arg',n:'Argatroban',d:'Enter the time the infusion stopped',a:()=>({stop:'ASRA suggests avoiding neuraxial techniques',old:1}),e:()=>w(4,4,COAG),ar:null,er:null,t:['Liver disease prolongs clearance.']},
+{id:'biv',n:'Bivalirudin',d:'Enter the time the infusion stopped',a:()=>({stop:'ASRA suggests avoiding neuraxial techniques',old:1}),e:()=>null,ar:null,er:null,t:['ESAIC/ESRA gives only a general rule of 4 to 5 half-lives; renal impairment prolongs it.']},
+{id:'lys',n:'Thrombolytic',d:'Alteplase, tenecteplase, streptokinase',a:()=>({stop:'ASRA advises against it. If unavoidable: at least 48 h with normal clotting and fibrinogen',old:1}),e:()=>null,ar:null,er:null,t:['If a catheter is already in place, check neurology often and decide removal with fibrinogen results.']}
+];
+let last='';DR.forEach(d=>{last=d.g||last;d.g=last});
+const by=Object.fromEntries(DR.map(d=>[d.id,d]));
+const p2=n=>String(n).padStart(2,'0'),loc=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`;
+const at=(days,h)=>{const d=new Date();d.setDate(d.getDate()+days);d.setHours(h,0,0,0);return loc(d)};
+const ms=v=>v?new Date(v).getTime():NaN;
+const fmt=t=>new Date(t).toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const du=h=>h>=120&&h%24===0?h/24+' days':h+' h';
+const rng=(a,b)=>a===b?du(a):a>=120?`${a/24} to ${b/24} days`:a>=72&&b>=120?`${a/24} to ${b/24} days`:`${a} to ${b} h`;
+const span=h=>{const m=Math.round(h*60),d=Math.floor(m/1440),r=Math.floor(m%1440/60),q=m%60;return[d&&d+' d',r&&r+' h',q&&!d&&q+' min'].filter(Boolean).join(' ')||'0 h'};
+const GN={a:'ASRA',e:'ESAIC/ESRA'};
+let S={proc:'place',plan:at(1,8),cr:'62',guide:'both',ev:'n',evt:at(1,8),eg:true,drugs:[{id:'apiH',last:at(-1,20),lab:false},{id:'asp',last:at(0,8),lab:false}]};
+
+function spec(d,g,rm,cr){const c=cr===null?90:cr;
+ if(d.doac&&c<15)return{stop:'CrCl below 15 is outside the guideline pathways; get a drug level and haematology advice'};
+ return d[g](c,rm)}
+function judge(d,x,g){const rm=S.proc==='rm',cr=crv(),s=spec(d,g,rm,cr),t=(ms(S.plan)-ms(x.last))/H;
+ if(!s)return{k:'na',s};if(s.stop)return{k:'stop',s};
+ if(s.lo>0||s.hi>0){if(isNaN(t))return{k:'miss',s};if(t<0)return{k:'bad',s}}
+ if(t<s.lo)return{k:'early',s,t};
+ if(d.ren&&cr===null)return{k:'cr',s,t};
+ if(s.hi>s.lo&&t<s.hi)return{k:'range',s,t};
+ if(s.need&&!x.lab)return{k:'lab',s,t};
+ return{k:'ok',s,t}}
+function crv(){const v=parseFloat(S.cr);return v>=1&&v<=250?v:null}
+const RANK=['bad','stop','early','miss','cr','na','range','lab','ok'];
+function draw(){
+ const gs=S.guide==='both'?['a','e']:[S.guide],act=S.drugs.filter(x=>by[x.id]);
+ const v=$('verdict');let cls='idle',h='Add a drug to begin',list=[],when='',res=[];
+ act.forEach(x=>gs.forEach(g=>res.push({x,d:by[x.id],g,...judge(by[x.id],x,g)})));
+ const planBad=isNaN(ms(S.plan));
+ if(S.drugs.some(x=>!by[x.id])&&S.drugs.length){h='Choose each drug';list=['A row has no drug selected, so no verdict is shown.'];}
+ else if(planBad&&act.length){h='Enter the planned time';}
+ else if(res.length){
+  const top=RANK.find(k=>res.some(r=>r.k===k));
+  const rmv=S.proc==='rm';
+  [cls,h]={bad:['no','Check the dose time'],stop:['no','Do not clear on time alone'],early:['no',rmv?'Too early to remove the catheter':'Too early for a block'],miss:['idle','Enter the last dose time'],cr:['wait','Creatinine clearance needed'],na:['wait','No published interval'],range:['wait','Inside the published range'],lab:['wait','Time met, now confirm the test'],ok:['ok','Interval met']}[top];
+  const seen=new Set();
+  res.sort((a,b)=>RANK.indexOf(a.k)-RANK.indexOf(b.k)).forEach(r=>{const n=r.d.n;let m;
+   if(r.k==='bad')m=`${n}: the last dose is after the planned time.`;
+   if(r.k==='stop')m=`${n}: ${r.s.stop}${r.s.old?' †':''}.`;
+   if(r.k==='early')m=`${n}: ${GN[r.g]} asks for ${rng(r.s.lo,r.s.hi)}; only ${span(r.t)} will have passed. ${span(r.s.lo-r.t)} short.`;
+   if(r.k==='miss')m=`${n}: add the last dose time.`;
+   if(r.k==='cr')m=`${n}: the wait or the need for a test depends on kidney function.`;
+   if(r.k==='na')m=S.proc==='rm'?`${n}: ${GN[r.g]} has no catheter-removal interval here. Decide with a senior colleague or haematology.`:`${n}: ${GN[r.g]} states no interval. Seek haematology advice.`;
+   if(r.k==='range')m=`${n}: ${GN[r.g]} gives ${rng(r.s.lo,r.s.hi)}. You are past the lower limit but not the upper.`;
+   if(r.k==='lab')m=`${n}: ${GN[r.g]} also needs: ${r.s.need}.`;
+   if(m&&!seen.has(m)){seen.add(m);list.push(m)}});
+  if(top==='ok')list.push(act.length>1?'Every drug has met its interval. Combined drugs still carry more risk than one.':'Check platelets, bleeding history and other risk factors before you proceed.');
+  else if(act.length>1&&act.filter(x=>x.id!=='asp').length)list.push('More than one antithrombotic: the longest wait governs and risk is higher.');
+  const ends=res.filter(r=>r.s&&!r.s.stop&&r.s.hi>0&&!isNaN(ms(r.x.last))).map(r=>ms(r.x.last)+r.s.hi*H);
+  const blocked=res.some(r=>['stop','bad','miss','na','cr'].includes(r.k));
+  if(ends.length&&!blocked)when=`Full interval ends ${fmt(Math.max(...ends))}`;
+ }
+ v.className=cls;v.replaceChildren();
+ const el=(t,s,c)=>{const e=document.createElement(t);e.textContent=s;if(c)e.className=c;v.append(e);return e};
+ el('h2',h);if(when)el('p',when,'big');
+ if(list.length){const u=el('ul','');list.forEach(t=>{const l=document.createElement('li');l.textContent=t;u.append(l)})}
+ if(res.length&&cls!=='idle'){const b=el('button','Copy summary');b.type='button';b.style.justifySelf='start';b.onclick=async()=>{const tx=[`Neuraxial timing check: ${h}`,`Procedure: ${$('proc').selectedOptions[0].text}, ${fmt(ms(S.plan))}`,`CrCl: ${crv()??'not entered'} mL/min`,...act.map(x=>`${by[x.id].n}: last dose ${x.last?fmt(ms(x.last)):'not entered'}`),when,...list,'Sources: ASRA 5th ed (doi 10.1136/rapm-2024-105766); ESAIC/ESRA 2022 (doi 10.1097/EJA.0000000000001600). Clinician to verify.'].filter(Boolean).join('\n');try{await navigator.clipboard.writeText(tx);b.textContent='Copied'}catch{b.textContent='Copy blocked by browser'}}}
+ $('eg').hidden=!S.eg;
+ // timeline
+ $('lines').innerHTML=act.length?act.map(x=>{const d=by[x.id],t=(ms(S.plan)-ms(x.last))/H,js=['a','e'].map(g=>[g,judge(d,x,g)]);
+  const mx=Math.max(t||0,...js.map(([,j])=>j.s?.hi||0),6)*1.08;
+  return`<div class="row"><h3>${d.n}</h3><p class="eg">${d.d}. ${isNaN(t)?'Last dose time not entered':t<0?'Last dose is after the planned time':span(t)+' from last dose to planned time'}</p>${js.map(([g,j])=>{const s=j.s;
+   const tx=!s?'Not stated':s.stop?'No safe interval'+(s.old?' †':''):s.hi===0?(s.need||'No wait needed'):isNaN(ms(x.last))?rng(s.lo,s.hi):rng(s.lo,s.hi)+(s.old?' †':'')+', '+fmt(ms(x.last)+s.hi*H);
+   return`<div class="g"><strong>${GN[g]}</strong><div class="trk">${s&&!s.stop?`<i style="width:${s.lo/mx*100}%"></i><b style="left:${s.lo/mx*100}%;width:${(s.hi-s.lo)/mx*100}%"></b>`:s?.stop?'<i style="width:100%"></i>':''}${t>=0?`<u style="left:calc(${t/mx*100}% - 1px)"></u>`:''}</div><span>${tx}</span></div>`}).join('')}
+   <ul>${[...new Set(js.map(([g,j])=>j.s?.need?`${GN[g]} test: ${j.s.need}.`:'').filter(Boolean)),...d.t].map(z=>`<li>${z}</li>`).join('')}</ul></div>`}).join(''):'<p>Add a drug above to see its timeline.</p>';
+ // restart
+ const e0=ms(S.evt),cell=(r,g)=>{if(!r)return'<strong>Not stated</strong><small>Decide with haematology or cardiology</small>';const h=r[S.ev];
+  if(h===undefined)return`<strong>No fixed hour</strong><small>${r.txt}</small>`;
+  return`<strong>${isNaN(e0)?'Enter a time':h?fmt(e0+h*H):'Straight away'}</strong><small>${h?(r.ap||g==='e'&&h>=6&&h<=24?'About ':'At least ')+h+' h later':'No wait'}${r.old?' †':''}${r.load?`. Loading dose: ${isNaN(e0)?'':fmt(e0+r.load*H)+', '}${r.load} h`:''}${r.txt?'. '+r.txt:''}</small>`};
+ $('rs').innerHTML=act.length?act.map(x=>{const d=by[x.id];return`<div><div><h3>${d.n}</h3></div><div>ASRA${cell(d.ar,'a')}</div><div>ESAIC/ESRA${cell(d.er,'e')}</div></div>`}).join(''):'<p>Add a drug above to see restart times.</p>';
+}
+function rows(){
+ const box=$('drugs');box.innerHTML=S.drugs.map((x,i)=>{const gr=[...new Set(DR.map(d=>d.g))];
+  return`<div class="drug"><div class="dl"><label>Drug ${i+1} and dose<select id="drug-${i}" data-i="${i}" data-f="id"><option value="">Choose a drug</option>${gr.map(g=>`<optgroup label="${g}">${DR.filter(d=>d.g===g).map(d=>`<option value="${d.id}"${d.id===x.id?' selected':''}>${d.n}: ${d.d}</option>`).join('')}</optgroup>`).join('')}</select></label><button type="button" data-del="${i}" aria-label="Remove drug ${i+1}">Remove</button></div>
+  ${by[x.id]?`<p class="eg">${by[x.id].d}</p>`:''}<label>Last dose given (or infusion stopped)<input type="datetime-local" id="last-${i}" data-i="${i}" data-f="last"></label>
+  <label class="ck" id="lab-w-${i}"><input type="checkbox" id="lab-${i}" data-i="${i}" data-f="lab"${x.lab?' checked':''}><span></span></label></div>`}).join('');
+ S.drugs.forEach((x,i)=>$('last-'+i).value=x.last);labs()}
+function labs(){S.drugs.forEach((x,i)=>{const d=by[x.id],gs=S.guide==='both'?['a','e']:[S.guide],n=d?[...new Set(gs.map(g=>spec(d,g,S.proc==='rm',crv())?.need).filter(Boolean))]:[],e=$('lab-w-'+i);e.style.display=n.length?'':'none';e.lastElementChild.textContent='Result confirmed: '+n.join('; ')})}
+function all(){$('proc').value=S.proc;$('plan').value=S.plan;$('crcl').value=S.cr;$('guide').value=S.guide;$('ev').value=S.ev;$('evt').value=S.evt;rows();draw()}
+$('drugs').addEventListener('input',e=>{const t=e.target,i=t.dataset.i,f=t.dataset.f;if(!f)return;S.drugs[i][f]=f==='lab'?t.checked:t.value;if(f!=='lab')S.drugs[i].lab=false;if(f==='id'){rows();$('drug-'+i).focus()}else if(f==='last')$('lab-'+i).checked=false;labs();draw()});
+$('drugs').addEventListener('click',e=>{const i=e.target.dataset.del;if(i===undefined)return;S.drugs.splice(i,1);rows();draw()});
+[['proc','proc'],['plan','plan'],['crcl','cr'],['guide','guide'],['ev','ev'],['evt','evt']].forEach(([id,k])=>$(id).addEventListener('input',()=>{S[k]=$(id).value;if(['proc','crcl','guide'].includes(id)){S.drugs.forEach((x,i)=>{x.lab=false;$('lab-'+i).checked=false});labs()}draw()}));
+$('add').onclick=()=>{S.drugs.push({id:'',last:'',lab:false});rows();draw();$('drug-'+(S.drugs.length-1)).focus()};
+$('clear').onclick=()=>{S={proc:'place',plan:'',cr:'',guide:S.guide,ev:'n',evt:'',eg:false,drugs:[{id:'',last:'',lab:false}]};['age','wt','scr'].forEach(i=>$(i).value='');cg();all()};
+let CG=null;function cg(){const a=+$('age').value,wt=+$('wt').value,s=+$('scr').value/+$('unit').value;CG=a>=18&&a<=110&&wt>=25&&s>=0.1&&s<=20?Math.round((140-a)*wt*+$('sex').value/(72*s)):null;$('cgout').textContent=CG?`Cockcroft-Gault: ${CG} mL/min, using the weight entered.`:'Cockcroft-Gault, adults with stable renal function. Fill all fields and check the creatinine unit.'}
+['age','wt','scr','unit','sex'].forEach(i=>$(i).addEventListener('input',cg));
+$('cguse').onclick=()=>{if(!CG)return;S.cr=String(Math.min(CG,250));$('crcl').value=S.cr;S.drugs.forEach(x=>x.lab=false);rows();draw()};
+// reference table
+const tx=s=>!s?'Not stated':s.stop?s.stop+(s.old?' †':''):(s.hi===0?'No wait':rng(s.lo,s.hi))+(s.old?' †':'')+(s.need?'; '+s.need:'')+(s.txt?'. '+s.txt:'');
+const ren=(d,g)=>{const a=[90,40,20].map(c=>tx(d[g](c,false)));if(!d.ren||a[0]===a[1]&&a[1]===a[2])return a[0];let o=a[0];if(a[1]!==a[0]&&a[1]===a[2])o+=`<br>CrCl under 50: ${a[1]}`;else{if(a[1]!==a[0])o+=`<br>CrCl 30 to 49: ${a[1]}`;if(a[2]!==a[1])o+=`<br>CrCl under 30: ${a[2]}`}return o};
+const nx=r=>!r?'Not stated':r.n===undefined?r.txt:(r.n===r.r?(r.n?du(r.n):'No wait'):`${r.n} h after placement, ${r.r} h after removal`)+(r.old?' †':'')+(r.load?`; ${r.load} h if loading dose`:'')+(r.txt?'. '+r.txt:'');
+function tab(){const q=$('find').value.toLowerCase();$('tb').innerHTML=DR.filter(d=>(d.n+d.d+d.g).toLowerCase().includes(q)).map(d=>`<tr><td>${d.n}<br><span style="font-weight:400" class="eg">${d.d}</span></td><td data-l="ASRA before">${ren(d,'a')}</td><td data-l="ESAIC/ESRA before">${ren(d,'e')}</td><td data-l="ASRA next dose">${nx(d.ar)}</td><td data-l="ESAIC/ESRA next dose">${nx(d.er)}</td></tr>`).join('')||'<tr><td colspan="5">No drug matches.</td></tr>'}
+$('find').addEventListener('input',tab);tab();
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);
+const start=d=>{if(d&&Array.isArray(d.drugs))S=d;all()};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>
